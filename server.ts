@@ -27,6 +27,15 @@ import {
   MAX_TEXT_BYTES,
 } from './server/reader.ts';
 import { createZipArchive } from './server/zip.ts';
+import {
+  buildFirefoxZipBuffer,
+  collectExtensionFiles,
+  getSignedFirefoxStatus,
+  resolveOrCreateInstanceAddonId,
+  signFirefoxExtensionWithAmo,
+} from './server/amo.ts';
+
+const DATA_DIR = path.resolve(process.env.DATA_DIR || './data');
 
 const app = express();
 const PORT = Number(process.env.PORT) || 3000;
@@ -431,36 +440,132 @@ app.delete('/api/tokens/:id', requireWebAccess, (req, res) => {
   res.json({ ok: true });
 });
 
-// --- Browser Extension ZIP Packager ---
+// --- Browser Extension ZIP & Signed XPI Packager ---
 
-function collectExtensionFiles(
-  baseDir: string,
-  subDir = ''
-): Array<{ name: string; data: Buffer }> {
-  const currentDir = subDir ? path.join(baseDir, subDir) : baseDir;
-  if (!fs.existsSync(currentDir)) return [];
-  const entries = fs.readdirSync(currentDir, { withFileTypes: true });
-  const results: Array<{ name: string; data: Buffer }> = [];
+app.get('/api/extension/firefox/signed', requireWebAccess, (_req, res) => {
+  const status = getSignedFirefoxStatus(DATA_DIR);
+  const hasEnvCredentials = Boolean(
+    (process.env.AMO_JWT_ISSUER || '').trim() &&
+      (process.env.AMO_JWT_SECRET || '').trim()
+  );
+  res.json({
+    signed: status.signed,
+    info: status.info,
+    hasEnvCredentials,
+  });
+});
 
-  for (const entry of entries) {
-    const relPath = subDir ? path.posix.join(subDir, entry.name) : entry.name;
-    const fullPath = path.join(currentDir, entry.name);
-    if (entry.isDirectory()) {
-      results.push(...collectExtensionFiles(baseDir, relPath));
-    } else if (entry.isFile()) {
-      results.push({ name: relPath, data: fs.readFileSync(fullPath) });
+app.post('/api/extension/firefox/sign', requireWebAccess, async (req, res) => {
+  try {
+    const bodyIssuer =
+      typeof req.body?.issuer === 'string' ? req.body.issuer.trim() : '';
+    const bodySecret =
+      typeof req.body?.secret === 'string' ? req.body.secret.trim() : '';
+    const bodyExtensionId =
+      typeof req.body?.extensionId === 'string'
+        ? req.body.extensionId.trim()
+        : '';
+
+    const issuer = bodyIssuer || (process.env.AMO_JWT_ISSUER || '').trim();
+    const secret = bodySecret || (process.env.AMO_JWT_SECRET || '').trim();
+    const extensionId =
+      bodyExtensionId || (process.env.AMO_EXTENSION_ID || '').trim() || undefined;
+
+    if (!issuer || !secret) {
+      res.status(400).json({
+        error:
+          'Mozilla AMO JWT Issuer and JWT Secret are required (from addons.mozilla.org/developers/addon/api/key/).',
+      });
+      return;
     }
+
+    const result = await signFirefoxExtensionWithAmo({
+      issuer,
+      secret,
+      dataDir: DATA_DIR,
+      extensionId,
+    });
+
+    res.json({ signed: true, info: result.info });
+  } catch (err) {
+    const message =
+      err instanceof Error
+        ? err.message
+        : 'Unable to sign Firefox extension via Mozilla AMO.';
+    res.status(422).json({ error: message });
   }
-  return results;
-}
+});
 
 app.get('/api/extension/download', (req, res) => {
-  const browserParam =
-    req.query.browser === 'firefox' ? 'firefox' : 'chrome';
+  const browserParam = String(req.query.browser || 'chrome');
+
+  if (browserParam === 'firefox-signed') {
+    const status = getSignedFirefoxStatus(DATA_DIR);
+    if (!status.signed || !fs.existsSync(status.xpiPath)) {
+      res.status(404).json({
+        error:
+          'No signed Firefox .xpi is available yet. Sign it via Mozilla AMO first.',
+      });
+      return;
+    }
+    res.setHeader('Content-Type', 'application/x-xpinstall');
+    res.setHeader(
+      'Content-Disposition',
+      'attachment; filename="kliento-firefox-signed.xpi"'
+    );
+    res.send(fs.readFileSync(status.xpiPath));
+    return;
+  }
+
+  if (browserParam === 'firefox-amo') {
+    try {
+      const extensionId = resolveOrCreateInstanceAddonId(
+        DATA_DIR,
+        (process.env.AMO_EXTENSION_ID || '').trim() || undefined
+      );
+      const { zipBuffer } = buildFirefoxZipBuffer({
+        amoReady: true,
+        extensionId,
+      });
+      res.setHeader('Content-Type', 'application/zip');
+      res.setHeader(
+        'Content-Disposition',
+        'attachment; filename="kliento-firefox-amo-upload.zip"'
+      );
+      res.send(zipBuffer);
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : 'Unable to build AMO package.';
+      res.status(500).json({ error: message });
+    }
+    return;
+  }
+
+  if (browserParam === 'firefox') {
+    try {
+      const extensionId = resolveOrCreateInstanceAddonId(
+        DATA_DIR,
+        (process.env.AMO_EXTENSION_ID || '').trim() || undefined
+      );
+      const { zipBuffer } = buildFirefoxZipBuffer({
+        amoReady: true,
+        extensionId,
+      });
+      res.setHeader('Content-Type', 'application/zip');
+      res.setHeader(
+        'Content-Disposition',
+        'attachment; filename="kliento-firefox-extension.zip"'
+      );
+      res.send(zipBuffer);
+    } catch {
+      res.status(404).json({ error: 'Extension source files not found.' });
+    }
+    return;
+  }
 
   const extensionRoot = path.resolve(process.cwd(), 'extension');
   const sharedDir = path.join(extensionRoot, 'shared');
-  const manifestPath = path.join(extensionRoot, browserParam, 'manifest.json');
+  const manifestPath = path.join(extensionRoot, 'chrome', 'manifest.json');
 
   if (!fs.existsSync(sharedDir) || !fs.existsSync(manifestPath)) {
     res.status(404).json({ error: 'Extension source files not found.' });
@@ -473,9 +578,11 @@ app.get('/api/extension/download', (req, res) => {
   ];
 
   const zipBuffer = createZipArchive(zipEntries);
-  const filename = `kliento-${browserParam}-extension.zip`;
   res.setHeader('Content-Type', 'application/zip');
-  res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+  res.setHeader(
+    'Content-Disposition',
+    'attachment; filename="kliento-chrome-extension.zip"'
+  );
   res.send(zipBuffer);
 });
 

@@ -86,19 +86,37 @@ You do **not** need external accounts or pre-existing keys—all three environme
 ### Option A: Download directly from Kliento (Easiest)
 
 1. Open Kliento in your browser and click **Extension** in the top bar.
-2. Click **Chrome (.zip)** or **Firefox (.zip)** and extract the downloaded archive into a permanent folder on your computer.
+2. Click **Chrome (.zip)** or **Firefox (.zip)** and **extract (unzip)** the downloaded archive into a folder on your computer.
 3. *(Recommended)* Under **2. Extension API Tokens**, enter a label (e.g. `My Laptop`) and click **Generate Token**, then copy the `kl_...` token.
 
-### Option B: Load directly from the repository
+### Option B: Load into Your Browser
 
 - **Chrome / Chromium / Brave / Edge**:
   1. Open `chrome://extensions`.
   2. Enable **Developer mode** (top-right toggle).
-  3. If loading from the extracted `.zip`, click **Load unpacked** and select the extracted folder. *(If loading directly from the git repo without downloading the `.zip`, copy `extension/chrome/manifest.json` alongside the contents of `extension/shared/` into one folder first, or download the `.zip` from the web UI).*
+  3. Click **Load unpacked** and select the extracted extension folder. *(If loading straight from a git clone without downloading the `.zip`, copy `extension/chrome/manifest.json` alongside the contents of `extension/shared/` into one folder first).*
 
-- **Firefox**:
-  1. Open `about:debugging#/runtime/this-firefox`.
-  2. Click **Load Temporary Add-on...** and select `manifest.json` inside the extracted Firefox `.zip` folder.
+- **Firefox — Fixing `"This add-on could not be installed because it has not been verified"`**:
+  Standard release Firefox enforces Mozilla cryptographic signing for `.zip`/`.xpi` files loaded via `about:addons` (*Install Add-on From File...*), so unsigned self-hosted `.zip` bundles trigger that error. Use one of these options:
+  1. **All Firefox Editions (Temporary Add-on — works immediately)**:
+     - **Extract** `kliento-firefox-extension.zip` to a folder (do **not** load the `.zip` in `about:addons`).
+     - Open `about:debugging#/runtime/this-firefox`.
+     - Click **Load Temporary Add-on...** and select **`manifest.json`** inside the extracted folder. *(Note: Temporary add-ons unload when Firefox restarts).*
+  2. **Permanent Unsigned Add-on (Firefox Developer Edition, Nightly, or ESR)**:
+     - Open `about:config`, search for `xpinstall.signatures.required`, and set it to **`false`**.
+     - Open `about:addons`, click the gear icon -> **Install Add-on From File...**, and select `kliento-firefox-extension.zip`.
+  3. **Permanent One-Click Bookmarklet (Standard Firefox Release — Zero Signing Needed)**:
+     - Open the **Extension** tab in Kliento and click **Copy Bookmarklet**.
+     - Right-click your Firefox Bookmarks Toolbar -> **Add Bookmark...**, paste the copied `javascript:...` code into **URL**, and click **Save**. Clicking it on any webpage opens Kliento with the page URL and title pre-filled.
+  4. **Self-Sign via Mozilla AMO (Permanent `.xpi` for Standard Firefox Release)**:
+     - Standard Firefox only accepts signatures issued by Mozilla Add-ons (`addons.mozilla.org`).
+     - Generate free API keys at `https://addons.mozilla.org/developers/addon/api/key/`.
+     - **From Kliento UI**: Open the **Extension** tab -> **Official Mozilla Signing (.xpi for Standard Firefox)**, enter your AMO **JWT Issuer** & **JWT Secret**, click **Sign via Mozilla AMO**, and then click **Download Signed .xpi** and install via `about:addons` -> **Install Add-on From File...**.
+     - **Or via CLI / Docker env**: Set `AMO_JWT_ISSUER` and `AMO_JWT_SECRET` in `.env` and run:
+       ```bash
+       npm run sign:firefox
+       ```
+     - **Or manual web upload**: Click **AMO-Ready (.zip)** on the **Extension** tab and upload it directly at `https://addons.mozilla.org/developers/addon/submit/distribution` (*On your own*).
 
 ### Connecting the Extension to Your Server
 
@@ -149,4 +167,5 @@ npm run lint
 | `POST /api/bookmarks` | Session or `Bearer <EXTENSION_TOKEN>` | Save or update a bookmark (`{ url, title, tags, note, source }`) |
 | `PATCH /api/bookmarks/:id` | Session (if locked) | Update title, URL, tags, note, pinned, unread, or archived |
 | `DELETE /api/bookmarks/:id` | Session (if locked) | Delete a bookmark |
-| `GET /api/extension/download?browser=chrome\|firefox` | Public | Download packaged extension `.zip` |
+| `GET /api/extension/download?browser=chrome\|firefox\|firefox-amo\|firefox-signed` | Public | Download packaged extension `.zip` or AMO-signed `.xpi` |
+| `POST /api/extension/firefox/sign` | Session (if locked) | Sign Firefox extension via Mozilla AMO v5 API and store `.xpi` |

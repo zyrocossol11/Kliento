@@ -10,7 +10,8 @@
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
-    "test": "tsx --test src/lib/bookmarkUtils.test.ts server/zip.test.ts server/reader.test.ts"
+    "test": "tsx --test src/lib/bookmarkUtils.test.ts server/zip.test.ts server/reader.test.ts server/amo.test.ts",
+    "sign:firefox": "tsx scripts/sign-firefox.ts"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",

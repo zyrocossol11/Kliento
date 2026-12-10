@@ -26,8 +26,10 @@ import {
 import {
   filterAndSortBookmarks,
   getTagCounts,
+  parseQuickSaveParams,
   type Bookmark,
   type CollectionView,
+  type QuickSaveDraft,
   type SortOption,
 } from './lib/bookmarkUtils';
 
@@ -55,6 +57,7 @@ export default function App() {
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editingBookmark, setEditingBookmark] = useState<Bookmark | null>(null);
+  const [quickSaveDraft, setQuickSaveDraft] = useState<QuickSaveDraft | null>(null);
   const [readingBookmark, setReadingBookmark] = useState<Bookmark | null>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
 
@@ -93,6 +96,17 @@ export default function App() {
   useEffect(() => {
     loadWorkspace(sessionToken);
   }, [loadWorkspace, sessionToken]);
+
+  useEffect(() => {
+    if (!authStatus?.authenticated) return;
+    const draft = parseQuickSaveParams(window.location.search);
+    if (!draft) return;
+    setEditingBookmark(null);
+    setQuickSaveDraft(draft);
+    setPage('index');
+    setModalOpen(true);
+    window.history.replaceState({}, '', window.location.pathname);
+  }, [authStatus?.authenticated]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -314,6 +328,7 @@ export default function App() {
               type="button"
               onClick={() => {
                 setEditingBookmark(null);
+                setQuickSaveDraft(null);
                 setModalOpen(true);
               }}
               className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-3.5 py-2 text-xs font-medium text-white transition-colors hover:bg-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 whitespace-nowrap shrink-0 sm:px-4 sm:text-sm"
@@ -594,6 +609,7 @@ export default function App() {
                       type="button"
                       onClick={() => {
                         setEditingBookmark(null);
+                        setQuickSaveDraft(null);
                         setModalOpen(true);
                       }}
                       className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-blue-700"
@@ -668,10 +684,12 @@ export default function App() {
       <BookmarkModal
         open={modalOpen}
         editing={editingBookmark}
+        initialDraft={quickSaveDraft}
         sessionToken={sessionToken}
         onClose={() => {
           setModalOpen(false);
           setEditingBookmark(null);
+          setQuickSaveDraft(null);
         }}
         onSave={handleSaveBookmark}
       />

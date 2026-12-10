@@ -264,3 +264,25 @@ export function detectReadableExtension(url: string): string | null {
   }
 }
 
+export interface QuickSaveDraft {
+  url: string;
+  title: string;
+}
+
+export function parseQuickSaveParams(search: string): QuickSaveDraft | null {
+  if (!search) return null;
+  try {
+    const params = new URLSearchParams(search);
+    const rawUrl = params.get('save');
+    if (!rawUrl) return null;
+    const normalized = normalizeUrl(rawUrl);
+    if (!normalized) return null;
+    const title = (params.get('title') || '').trim().slice(0, 240);
+    return {
+      url: normalized,
+      title,
+    };
+  } catch {
+    return null;
+  }
+}

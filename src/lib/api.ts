@@ -14,6 +14,20 @@ export interface ExtensionTokenRecord {
   createdAt: string;
 }
 
+export interface SignedFirefoxInfo {
+  signedAt: string;
+  extensionId: string;
+  version: string;
+  filename: string;
+  size: number;
+}
+
+export interface SignedFirefoxStatus {
+  signed: boolean;
+  info: SignedFirefoxInfo | null;
+  hasEnvCredentials: boolean;
+}
+
 async function requestJson<T>(
   url: string,
   options: RequestInit = {},
@@ -184,3 +198,26 @@ export function fetchReaderDocument(
     sessionToken
   );
 }
+
+export function fetchSignedFirefoxStatus(sessionToken: string | null) {
+  return requestJson<SignedFirefoxStatus>(
+    '/api/extension/firefox/signed',
+    {},
+    sessionToken
+  );
+}
+
+export function signFirefoxExtension(
+  payload: { issuer?: string; secret?: string; extensionId?: string },
+  sessionToken: string | null
+) {
+  return requestJson<{ signed: boolean; info: SignedFirefoxInfo }>(
+    '/api/extension/firefox/sign',
+    {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    },
+    sessionToken
+  );
+}
+

@@ -5,11 +5,13 @@ import {
   normalizeUrl,
   parseTags,
   type Bookmark,
+  type QuickSaveDraft,
 } from '../lib/bookmarkUtils';
 
 interface BookmarkModalProps {
   open: boolean;
   editing: Bookmark | null;
+  initialDraft?: QuickSaveDraft | null;
   sessionToken: string | null;
   onClose: () => void;
   onSave: (data: {
@@ -26,6 +28,7 @@ interface BookmarkModalProps {
 export function BookmarkModal({
   open,
   editing,
+  initialDraft,
   sessionToken,
   onClose,
   onSave,
@@ -49,6 +52,13 @@ export function BookmarkModal({
       setNote(editing.note);
       setPinned(editing.pinned);
       setUnread(editing.unread);
+    } else if (initialDraft) {
+      setUrl(initialDraft.url);
+      setTitle(initialDraft.title);
+      setTagsText('');
+      setNote('');
+      setPinned(false);
+      setUnread(false);
     } else {
       setUrl('');
       setTitle('');
@@ -60,7 +70,7 @@ export function BookmarkModal({
     setError('');
     setFetchingTitle(false);
     setSubmitting(false);
-  }, [open, editing]);
+  }, [open, editing, initialDraft]);
 
   useEffect(() => {
     if (!open) return;

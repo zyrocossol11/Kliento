@@ -7,6 +7,7 @@ import {
   getTagCounts,
   isPublicHttpHostname,
   normalizeUrl,
+  parseQuickSaveParams,
   parseTags,
   type Bookmark,
 } from './bookmarkUtils';
@@ -150,3 +151,14 @@ test('detectReadableExtension detects PDF and readable file formats', () => {
   assert.equal(detectReadableExtension('https://example.com/config.json'), 'JSON');
   assert.equal(detectReadableExtension('https://example.com/article'), null);
 });
+
+test('parseQuickSaveParams extracts valid http/https drafts and rejects unsafe schemes', () => {
+  assert.deepEqual(
+    parseQuickSaveParams('?save=https%3A%2F%2Fexample.com%2Fdocs&title=Example+Docs'),
+    { url: 'https://example.com/docs', title: 'Example Docs' }
+  );
+  assert.equal(parseQuickSaveParams('?save=javascript:alert(1)&title=Bad'), null);
+  assert.equal(parseQuickSaveParams('?title=MissingUrl'), null);
+  assert.equal(parseQuickSaveParams(''), null);
+});
+
