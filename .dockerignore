@@ -4,6 +4,7 @@ data
 .git
 .env
 .playwright-cli
+package-lock.json
 *.db
 *.db-shm
 *.db-wal

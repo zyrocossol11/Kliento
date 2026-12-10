@@ -1,12 +1,8 @@
 FROM node:22-alpine AS builder
 WORKDIR /app
 
-COPY package.json package-lock.json* ./
-RUN if [ -f package-lock.json ]; then \
-      npm ci --no-audit --no-fund --prefer-offline; \
-    else \
-      npm install --no-audit --no-fund --prefer-offline; \
-    fi
+COPY package.json ./
+RUN npm install --no-audit --no-fund --prefer-offline
 
 COPY . .
 RUN npm run build && npm prune --omit=dev && npm cache clean --force
