@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Kliento</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <main class="container">
+      <header class="header">
+        <span class="brand">Kliento</span>
+        <button id="toggle-settings" type="button" class="link-btn">
+          Settings
+        </button>
+      </header>
+
+      <section id="status-banner" class="banner hidden" role="status"></section>
+
+      <form id="capture-form" class="form">
+        <div class="field">
+          <label for="page-title">Title</label>
+          <input id="page-title" type="text" placeholder="Page title" />
+        </div>
+
+        <div class="field">
+          <label for="page-url">URL</label>
+          <input id="page-url" type="text" class="mono" placeholder="https://..." required />
+        </div>
+
+        <div class="field">
+          <label for="page-tags">Tags</label>
+          <input id="page-tags" type="text" class="mono" placeholder="reading, docs" />
+        </div>
+
+        <div class="field">
+          <label for="page-note">Note</label>
+          <textarea id="page-note" rows="2" placeholder="Optional note"></textarea>
+        </div>
+
+        <div class="actions">
+          <button id="save-btn" type="submit" class="btn-primary">
+            Save to Index
+          </button>
+          <a id="open-index" href="#" target="_blank" rel="noopener noreferrer" class="btn-secondary">
+            Open Index
+          </a>
+        </div>
+      </form>
+
+      <form id="settings-form" class="form hidden">
+        <div class="field">
+          <label for="server-url">Kliento Server URL</label>
+          <input
+            id="server-url"
+            type="text"
+            class="mono"
+            placeholder="http://localhost:3000"
+            required
+          />
+        </div>
+
+        <div class="field">
+          <label for="api-token">Extension API Token</label>
+          <input
+            id="api-token"
+            type="password"
+            class="mono"
+            placeholder="kl_..."
+          />
+        </div>
+
+        <label class="checkbox-row">
+          <input id="instant-save" type="checkbox" />
+          <span>Automatically save active tab when icon is clicked</span>
+        </label>
+
+        <div class="actions">
+          <button type="submit" class="btn-primary">Save Settings</button>
+          <button id="cancel-settings" type="button" class="btn-secondary">
+            Back
+          </button>
+        </div>
+      </form>
+    </main>
+    <script src="popup.js"></script>
+  </body>
+</html>

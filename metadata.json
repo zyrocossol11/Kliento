@@ -1,0 +1,8 @@
+{
+  "name": "MarkIndex",
+  "description": "Self-hosted minimalist bookmark index for Docker with companion Chrome and Firefox extensions.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
