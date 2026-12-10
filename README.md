@@ -39,7 +39,7 @@ You do **not** need external accounts or pre-existing keys—all three environme
 
 1. **Clone the repository**
    ```bash
-   git clone <your-repo-url> kliento
+   git clone https://github.com/zyrocossol11/Kliento.git kliento
    cd kliento
    ```
 
